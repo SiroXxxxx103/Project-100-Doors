@@ -11,33 +11,27 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       image: barichello/godot-ci:4.3
-    env:
-      HOME: /root
 
     steps:
       - name: Download repository
         uses: actions/checkout@v4
 
+      - name: Setup Godot
+        run: |
+          mkdir -p ~/.local/share/godot/export_templates/
+          mkdir -p ~/.config/
+          mv /root/.config/godot ~/.config/godot
+          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
+
       - name: Extract project
         run: |
-          ZIP_FILE="PROJECT_100_DOORS_v1.zip"
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "Archive not found!"
-            exit 1
-          fi
-          mkdir -p extracted
-          unzip -q "$ZIP_FILE" -d extracted
+          unzip -q PROJECT_100_DOORS_v1.zip -d extracted
           PROJECT_FILE=$(find extracted -name "project.godot" | head -n 1)
           if [ -z "$PROJECT_FILE" ]; then
             echo "project.godot not found!"
             exit 1
           fi
           echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
-
-      - name: Check Android setup
-        run: |
-          ls -la /root/.local/share/godot/export_templates/4.3.stable/
-          ls -la /root/.config/godot/
 
       - name: Import project
         run: |
