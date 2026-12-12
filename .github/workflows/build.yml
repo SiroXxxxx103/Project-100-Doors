@@ -16,12 +16,15 @@ jobs:
       - name: Download repository
         uses: actions/checkout@v4
 
-      - name: Setup Godot
+      - name: Setup Android
         run: |
-          mkdir -p ~/.local/share/godot/export_templates/
-          mkdir -p ~/.config/
-          mv /root/.config/godot ~/.config/godot
-          mv /root/.local/share/godot/export_templates/4.3.stable ~/.local/share/godot/export_templates/4.3.stable
+          mkdir -p "$HOME/.config/godot"
+          cp /root/.config/godot/editor_settings-4.3.tres "$HOME/.config/godot/"
+          mkdir -p "$HOME/.local/share/godot/export_templates"
+          cp -r /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+          mkdir -p "$HOME"
+          cp /root/debug.keystore "$HOME/debug.keystore"
+          sed -i "s|/root/debug.keystore|$HOME/debug.keystore|g" "$HOME/.config/godot/editor_settings-4.3.tres"
 
       - name: Extract project
         run: |
