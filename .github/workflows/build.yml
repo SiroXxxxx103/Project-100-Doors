@@ -16,53 +16,44 @@ jobs:
 
     env:
       GODOT_VERSION: "4.3"
-      ANDROID_HOME: /usr/lib/android-sdk
-      ANDROID_SDK_ROOT: /usr/lib/android-sdk
-      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
 
     steps:
       - name: Download project
         uses: actions/checkout@v4
+        with:
+          lfs: true
 
-      - name: Setup Godot Android
+      - name: Setup Godot
         run: |
           echo "HOME=$HOME"
 
-          mkdir -p "$HOME/.config/godot"
+          mkdir -p "$HOME/.config"
           mkdir -p "$HOME/.local/share/godot/export_templates"
 
-          echo "Copying Godot settings..."
-          cp -a /root/.config/godot/. "$HOME/.config/godot/"
+          rm -rf "$HOME/.config/godot"
+          rm -rf "$HOME/.local/share/godot/export_templates/4.3.stable"
 
-          echo "Copying Android export templates..."
-          cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+          mv /root/.config/godot "$HOME/.config/godot"
 
-          echo "Copying debug keystore..."
-          cp /root/debug.keystore "$HOME/debug.keystore"
-
-          echo "Configuring Java and Android SDK..."
-          SETTINGS="$HOME/.config/godot/editor_settings-4.3.tres"
-
-          printf '\nexport/android/java_sdk_path = "%s"\n' "$JAVA_HOME" >> "$SETTINGS"
-          printf 'export/android/android_sdk_path = "%s"\n' "$ANDROID_HOME" >> "$SETTINGS"
-          printf 'export/android/debug_keystore = "%s/debug.keystore"\n' "$HOME" >> "$SETTINGS"
-          printf 'export/android/debug_keystore_user = "androiddebugkey"\n' >> "$SETTINGS"
-          printf 'export/android/debug_keystore_pass = "android"\n' >> "$SETTINGS"
+          mv /root/.local/share/godot/export_templates/4.3.stable \
+            "$HOME/.local/share/godot/export_templates/4.3.stable"
 
           echo "Checking Java..."
           java -version
 
           echo "Checking Android SDK..."
-          ls -lah "$ANDROID_HOME/build-tools/"
-          ls -lah "$ANDROID_HOME/platforms/"
+          ls -lah /usr/lib/android-sdk/build-tools/
+          ls -lah /usr/lib/android-sdk/platforms/
 
           echo "Checking export templates..."
           ls -lah "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
+          echo "Checking settings..."
+          cat "$HOME/.config/godot/editor_settings-4.3.tres"
+
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
-          test -f "$HOME/debug.keystore"
-          test -d "$JAVA_HOME"
+          test -f /root/debug.keystore
 
       - name: Find and extract project
         run: |
@@ -89,6 +80,7 @@ jobs:
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
           echo "Project found: $PROJECT_DIR"
+          ls -lah "$PROJECT_DIR"
 
       - name: Import Godot project
         run: |
