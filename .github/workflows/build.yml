@@ -1,6 +1,6 @@
 name: Build PROJECT 100 DOORS APK
 
-on:
+'on':
 workflow_dispatch:
 push:
 branches:
@@ -11,23 +11,21 @@ build:
 runs-on: ubuntu-latest
 
 steps:
-  - name: Checkout repository
+  - name: Checkout
     uses: actions/checkout@v4
 
-  - name: Install Java
+  - name: Java
     uses: actions/setup-java@v4
     with:
       distribution: temurin
       java-version: '17'
 
-  - name: Install Android SDK
-    uses: android-actions/setup-android@v4
-    with:
-      packages: platform-tools
+  - name: Android SDK
+    uses: android-actions/setup-android@v3
 
-  - name: Install Android packages
+  - name: Install SDK packages
     run: |
-      sdkmanager "platforms;android-34" "build-tools;34.0.0"
+      sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
 
   - name: Download Godot
     run: |
@@ -35,58 +33,36 @@ steps:
       unzip -q Godot_v4.3-stable_linux.x86_64.zip
       chmod +x Godot_v4.3-stable_linux.x86_64
 
-  - name: Install Godot export templates
+  - name: Install templates
     run: |
       mkdir -p ~/.local/share/godot/export_templates/4.3.stable
       wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-      unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot_templates
-      cp /tmp/godot_templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+      unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/templates
+      cp /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
-  - name: Find and extract game ZIP
+  - name: Extract game
     run: |
-      ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" ! -name "Godot*" | head -n 1)
-
-      if [ -z "$ZIP_FILE" ]; then
-        echo "Game ZIP not found!"
-        exit 1
-      fi
-
-      echo "Found archive: $ZIP_FILE"
-      mkdir -p extracted
+      ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" ! -name "Godot*" | head -1)
+      test -n "$ZIP_FILE" || exit 1
+      mkdir extracted
       unzip -q "$ZIP_FILE" -d extracted
 
-  - name: Find Godot project
+  - name: Find project
     run: |
-      PROJECT_FILE=$(find extracted -name project.godot -type f | head -n 1)
-
-      if [ -z "$PROJECT_FILE" ]; then
-        echo "project.godot not found!"
-        exit 1
-      fi
-
-      PROJECT_DIR=$(dirname "$PROJECT_FILE")
-      echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
-      echo "Project directory: $PROJECT_DIR"
+      PROJECT_FILE=$(find extracted -name project.godot -type f | head -1)
+      test -n "$PROJECT_FILE" || exit 1
+      echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
 
   - name: Import project
     run: |
-      ./Godot_v4.3-stable_linux.x86_64 \
-        --headless \
-        --editor \
-        --path "$PROJECT_DIR" \
-        --quit
+      ./Godot_v4.3-stable_linux.x86_64 --headless --editor --path "$PROJECT_DIR" --quit
 
-  - name: Build Android APK
+  - name: Build APK
     run: |
-      ./Godot_v4.3-stable_linux.x86_64 \
-        --headless \
-        --path "$PROJECT_DIR" \
-        --export-debug "Android" \
-        PROJECT_100_DOORS.apk
+      ./Godot_v4.3-stable_linux.x86_64 --headless --path "$PROJECT_DIR" --export-debug "Android" PROJECT_100_DOORS.apk
 
   - name: Upload APK
     uses: actions/upload-artifact@v4
     with:
       name: PROJECT-100-DOORS-APK
       path: PROJECT_100_DOORS.apk
-      if-no-files-found: error
