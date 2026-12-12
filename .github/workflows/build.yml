@@ -25,8 +25,6 @@ jobs:
 
       - name: Setup Godot
         run: |
-          echo "HOME=$HOME"
-
           mkdir -p "$HOME/.config"
           mkdir -p "$HOME/.local/share/godot/export_templates"
 
@@ -45,12 +43,6 @@ jobs:
           ls -lah /usr/lib/android-sdk/build-tools/
           ls -lah /usr/lib/android-sdk/platforms/
 
-          echo "Checking export templates..."
-          ls -lah "$HOME/.local/share/godot/export_templates/4.3.stable/"
-
-          echo "Checking settings..."
-          cat "$HOME/.config/godot/editor_settings-4.3.tres"
-
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
           test -f /root/debug.keystore
@@ -65,7 +57,6 @@ jobs:
           fi
 
           mkdir -p "$GITHUB_WORKSPACE/extracted"
-
           unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/extracted"
 
           PROJECT_FILE=$(find "$GITHUB_WORKSPACE/extracted" -type f -name "project.godot" | head -n 1)
@@ -76,11 +67,67 @@ jobs:
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
           echo "Project found: $PROJECT_DIR"
-          ls -lah "$PROJECT_DIR"
+
+      - name: Fix Android texture compression
+        run: |
+          python3 - "$PROJECT_DIR/project.godot" <<'PY'
+          import sys
+
+          path = sys.argv[1]
+          key = "textures/vram_compression/import_etc2_astc"
+
+          with open(path, "r", encoding="utf-8") as f:
+              lines = f.readlines()
+
+          result = []
+          rendering_found = False
+          setting_written = False
+          inside_rendering = False
+
+          for line in lines:
+              stripped = line.strip()
+
+              if stripped.startswith("[") and stripped.endswith("]"):
+                  if inside_rendering and not setting_written:
+                      result.append(key + "=true\n")
+                      setting_written = True
+
+                  inside_rendering = stripped == "[rendering]"
+
+                  if inside_rendering:
+                      rendering_found = True
+
+                  result.append(line)
+                  continue
+
+              if inside_rendering and stripped.startswith(key + "="):
+                  if not setting_written:
+                      result.append(key + "=true\n")
+                      setting_written = True
+                  continue
+
+              result.append(line)
+
+          if inside_rendering and not setting_written:
+              result.append(key + "=true\n")
+              setting_written = True
+
+          if not rendering_found:
+              result.extend([
+                  "\n[rendering]\n",
+                  key + "=true\n"
+              ])
+
+          with open(path, "w", encoding="utf-8") as f:
+              f.writelines(result)
+
+          print("ETC2/ASTC compression enabled!")
+          PY
+
+          grep -n "import_etc2_astc" "$PROJECT_DIR/project.godot"
 
       - name: Import Godot project
         run: |
