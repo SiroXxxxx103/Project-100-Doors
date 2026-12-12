@@ -1,44 +1,92 @@
 name: Build PROJECT 100 DOORS APK
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main]
+workflow_dispatch:
+push:
+branches:
+- main
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+build:
+runs-on: ubuntu-latest
 
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+steps:
+  - name: Checkout repository
+    uses: actions/checkout@v4
 
-      - name: Install Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
+  - name: Install Java
+    uses: actions/setup-java@v4
+    with:
+      distribution: temurin
+      java-version: '17'
 
-      - name: Install Android SDK
-        uses: android-actions/setup-android@v4
+  - name: Install Android SDK
+    uses: android-actions/setup-android@v4
+    with:
+      packages: platform-tools
 
-      - name: Install Android packages
-        run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+  - name: Install Android packages
+    run: |
+      sdkmanager "platforms;android-34" "build-tools;34.0.0"
 
-      - name: Download Godot
-        run: |
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-          unzip -q Godot_v4.3-stable_linux.x86_64.zip
-          chmod +x Godot_v4.3-stable_linux.x86_64
+  - name: Download Godot
+    run: |
+      wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
+      unzip -q Godot_v4.3-stable_linux.x86_64.zip
+      chmod +x Godot_v4.3-stable_linux.x86_64
 
-      - name: Install export templates
-        run: |
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-          unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/templates
-          cp /tmp/templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
+  - name: Install Godot export templates
+    run: |
+      mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+      wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+      unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot_templates
+      cp /tmp/godot_templates/templates/* ~/.local/share/godot/export_templates/4.3.stable/
 
-      - name: Extract game
-        run: |
-          unzip -q PROJECT_100_DOORS_v1
+  - name: Find and extract game ZIP
+    run: |
+      ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" ! -name "Godot*" | head -n 1)
+
+      if [ -z "$ZIP_FILE" ]; then
+        echo "Game ZIP not found!"
+        exit 1
+      fi
+
+      echo "Found archive: $ZIP_FILE"
+      mkdir -p extracted
+      unzip -q "$ZIP_FILE" -d extracted
+
+  - name: Find Godot project
+    run: |
+      PROJECT_FILE=$(find extracted -name project.godot -type f | head -n 1)
+
+      if [ -z "$PROJECT_FILE" ]; then
+        echo "project.godot not found!"
+        exit 1
+      fi
+
+      PROJECT_DIR=$(dirname "$PROJECT_FILE")
+      echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+      echo "Project directory: $PROJECT_DIR"
+
+  - name: Import project
+    run: |
+      ./Godot_v4.3-stable_linux.x86_64 \
+        --headless \
+        --editor \
+        --path "$PROJECT_DIR" \
+        --quit
+
+  - name: Build Android APK
+    run: |
+      ./Godot_v4.3-stable_linux.x86_64 \
+        --headless \
+        --path "$PROJECT_DIR" \
+        --export-debug "Android" \
+        PROJECT_100_DOORS.apk
+
+  - name: Upload APK
+    uses: actions/upload-artifact@v4
+    with:
+      name: PROJECT-100-DOORS-APK
+      path: PROJECT_100_DOORS.apk
+      if-no-files-found: error
