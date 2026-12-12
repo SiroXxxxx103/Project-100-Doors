@@ -9,12 +9,9 @@ name: PROJECT 100 DOORS APK
 jobs:
   build:
     runs-on: ubuntu-24.04
+
     container:
       image: barichello/godot-ci:4.3
-
-    env:
-      ANDROID_HOME: /usr/lib/android-sdk
-      ANDROID_SDK_ROOT: /usr/lib/android-sdk
 
     steps:
       - name: Download repository
@@ -22,30 +19,36 @@ jobs:
 
       - name: Setup Android
         run: |
-          mkdir -p "$HOME/.config/godot"
-          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mkdir -p ~/.config
+          mkdir -p ~/.local/share/godot/export_templates
 
-          cp -a /root/.config/godot/. "$HOME/.config/godot/"
-          cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+          cp -a /root/.config/godot ~/.config/godot
 
-          echo 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' >> "$HOME/.config/godot/editor_settings-4.3.tres"
+          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
 
-          echo "Checking Java..."
-          java -version
+          cp -a /root/.local/share/godot/export_templates/4.3.stable/. ~/.local/share/godot/export_templates/4.3.stable/
+
+          echo 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' >> ~/.config/godot/editor_settings-4.3.tres
 
           echo "Checking Android SDK..."
           ls -la /usr/lib/android-sdk/build-tools/
           ls -la /usr/lib/android-sdk/platforms/
 
-          echo "Checking templates..."
-          ls -la "$HOME/.local/share/godot/export_templates/4.3.stable/"
-
-      - name: Extract project
+      - name: Find and extract project
         run: |
-          if [ ! -f PROJECT_100_DOORS_v1.zip ]; then
-            echo "Archive not found!"
+          echo "Searching for PROJECT_100_DOORS_v1.zip..."
+
+          find . -type f -name "*.zip" -print
+
+          ZIP_FILE=$(find . -type f -name "PROJECT_100_DOORS_v1.zip" -print -quit)
+
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: PROJECT_100_DOORS_v1.zip not found!"
             exit 1
           fi
 
+          echo "Archive found: $ZIP_FILE"
+
           mkdir -p extracted
-          unzip -q PROJECT_100_DOORS
+
+          unzip
