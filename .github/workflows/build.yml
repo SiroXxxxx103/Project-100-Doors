@@ -8,58 +8,98 @@ name: PROJECT 100 DOORS APK
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    name: Build Android APK
+    runs-on: ubuntu-latest
 
     container:
       image: barichello/godot-ci:4.3
 
+    env:
+      GODOT_VERSION: "4.3"
+      ANDROID_HOME: /usr/lib/android-sdk
+      ANDROID_SDK_ROOT: /usr/lib/android-sdk
+
     steps:
-      - name: Download repository
+      - name: Download project
         uses: actions/checkout@v4
 
-      - name: Setup Android
+      - name: Setup Android and Godot
         run: |
-          mkdir -p ~/.config
-          mkdir -p ~/.local/share/godot/export_templates
-
-          cp -a /root/.config/godot ~/.config/godot
-
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
-
-          cp -a /root/.local/share/godot/export_templates/4.3.stable/. ~/.local/share/godot/export_templates/4.3.stable/
-
-          echo 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' >> ~/.config/godot/editor_settings-4.3.tres
+          echo "Checking Java..."
+          java -version
 
           echo "Checking Android SDK..."
-          ls -la /usr/lib/android-sdk/build-tools/
-          ls -la /usr/lib/android-sdk/platforms/
+          ls -lah /usr/lib/android-sdk/
+          ls -lah /usr/lib/android-sdk/build-tools/
+          ls -lah /usr/lib/android-sdk/platforms/
+
+          echo "Checking Godot templates..."
+          ls -lah /root/.local/share/godot/export_templates/
+
+          mkdir -p /root/.config/godot
+          mkdir -p /root/.local/share/godot/export_templates/4.3.stable
+
+          cat > /root/.config/godot/editor_settings-4.3.tres <<'EOF'
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
+          export/android/android_sdk_path = "/usr/lib/android-sdk"
+          export/android/debug_keystore = "/root/debug.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          EOF
+
+          test -f /root/debug.keystore
+          test -d /usr/lib/android-sdk/build-tools
+          test -d /root/.local/share/godot/export_templates/4.3.stable
 
       - name: Find and extract project
         run: |
-          echo "Searching for archive..."
-
-          ZIP_FILE=$(find . -type f -name "PROJECT_100_DOORS_v1.zip" -print -quit)
+          ZIP_FILE=$(find . -type f -name "PROJECT_100_DOORS_v1.zip" | head -n 1)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP archive not found!"
+            echo "ERROR: PROJECT_100_DOORS_v1.zip not found!"
             exit 1
           fi
 
-          mkdir -p extracted
-          unzip -q "$ZIP_FILE" -d extracted
+          echo "Found archive: $ZIP_FILE"
 
-          PROJECT_FILE=$(find extracted -name "project.godot" -print -quit)
+          mkdir -p "$GITHUB_WORKSPACE/extracted"
+
+          unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/extracted"
+
+          PROJECT_FILE=$(find "$GITHUB_WORKSPACE/extracted" -type f -name "project.godot" | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
             echo "ERROR: project.godot not found!"
             exit 1
           fi
 
-          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
 
-      - name: Import project
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+
+          echo "Project directory: $PROJECT_DIR"
+          ls -lah "$PROJECT_DIR"
+
+      - name: Import Godot project
         run: |
           godot --headless --editor --path "$PROJECT_DIR" --quit
+
+      - name: Prepare export credentials
+        run: |
+          mkdir -p "$PROJECT_DIR/.godot"
+
+          cat > "$PROJECT_DIR/.godot/export_credentials.cfg" <<'EOF'
+          [preset.0]
+          [preset.0.options]
+          keystore/debug="/root/debug.keystore"
+          keystore/debug_user="androiddebugkey"
+          keystore/debug_password="android"
+          EOF
+
+          echo "Export credentials prepared."
 
       - name: Build APK
         run: |
@@ -82,4 +122,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: PROJECT-100-DOORS-
+          name: PROJECT-100-DOORS-APK
+          path: build/PROJECT_100_DOORS.apk
+          if-no-files-found: error
+          retention-days: 7
