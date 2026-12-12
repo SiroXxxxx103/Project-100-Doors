@@ -36,19 +36,50 @@ jobs:
 
       - name: Find and extract project
         run: |
-          echo "Searching for PROJECT_100_DOORS_v1.zip..."
-
-          find . -type f -name "*.zip" -print
+          echo "Searching for archive..."
 
           ZIP_FILE=$(find . -type f -name "PROJECT_100_DOORS_v1.zip" -print -quit)
 
           if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: PROJECT_100_DOORS_v1.zip not found!"
+            echo "ERROR: ZIP archive not found!"
             exit 1
           fi
 
-          echo "Archive found: $ZIP_FILE"
-
           mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
 
-          unzip
+          PROJECT_FILE=$(find extracted -name "project.godot" -print -quit)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "ERROR: project.godot not found!"
+            exit 1
+          fi
+
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+
+      - name: Import project
+        run: |
+          godot --headless --editor --path "$PROJECT_DIR" --quit
+
+      - name: Build APK
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/build"
+
+          godot --headless --verbose \
+            --path "$PROJECT_DIR" \
+            --export-debug "Android" \
+            "$GITHUB_WORKSPACE/build/PROJECT_100_DOORS.apk"
+
+          if [ ! -s "$GITHUB_WORKSPACE/build/PROJECT_100_DOORS.apk" ]; then
+            echo "ERROR: APK was not created!"
+            ls -lah "$GITHUB_WORKSPACE/build/"
+            exit 1
+          fi
+
+          echo "APK successfully created!"
+          ls -lh "$GITHUB_WORKSPACE/build/PROJECT_100_DOORS.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT-100-DOORS-
