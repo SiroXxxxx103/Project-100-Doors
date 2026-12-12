@@ -1,15 +1,14 @@
 name: Build PROJECT 100 DOORS APK
-
-on: [push, workflow_dispatch]
+'on': [push, workflow_dispatch]
 
 jobs:
-build:
-runs-on: ubuntu-latest
-steps:
-- name: Checkout
-uses: actions/checkout@v4
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
 
-  - name: Check ZIP
-    run: |
-      echo "Checking project ZIP..."
-      find . -maxdepth 1 -name "*.zip"
+      - name: Check ZIP
+        run: |
+          echo "Checking project ZIP..."
+          find . -maxdepth 1 -name "*.zip"
