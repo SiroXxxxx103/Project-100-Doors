@@ -8,7 +8,6 @@ name: PROJECT 100 DOORS APK
 
 jobs:
   build:
-    name: Build Android APK
     runs-on: ubuntu-latest
 
     container:
@@ -25,35 +24,38 @@ jobs:
 
       - name: Setup Godot
         run: |
-          mkdir -p "$HOME/.config"
-          mkdir -p "$HOME/.local/share/godot/export_templates"
+          mkdir -p ~/.config
+          mkdir -p ~/.local/share/godot/export_templates
 
-          rm -rf "$HOME/.config/godot"
-          rm -rf "$HOME/.local/share/godot/export_templates/4.3.stable"
+          mv /root/.config/godot ~/.config/godot
 
-          cp -a /root/.config/godot "$HOME/.config/godot"
-          cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
+          mv /root/.local/share/godot/export_templates/4.3.stable \
+            ~/.local/share/godot/export_templates/4.3.stable
 
-          echo "Checking Java..."
-          java -version
+          echo 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' >> ~/.config/godot/editor_settings-4.3.tres
 
-          echo "Checking Android SDK..."
-          ls -lah /usr/lib/android-sdk/build-tools/
-          ls -lah /usr/lib/android-sdk/platforms/
-
-          test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
-          test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
-
-      - name: Find and extract project
+      - name: Extract project
         run: |
-          ZIP_FILE=$(find . -type f -name "PROJECT_100_DOORS_v1.zip" | head -n 1)
+          unzip -q PROJECT_100_DOORS_v1.zip -d extracted
+          test -f extracted/PROJECT_100_DOORS_v1/project.godot
 
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: ZIP archive not found!"
-            exit 1
-          fi
+      - name: Build APK
+        run: |
+          godot --headless --editor \
+            --path extracted/PROJECT_100_DOORS_v1 \
+            --quit
 
-          mkdir -p "$GITHUB_WORKSPACE/extracted"
-          unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/extracted"
+          mkdir -p build
 
-          PROJECT_FILE=$(find "$GITHUB_WORKSPACE/extracted"
+          godot --headless \
+            --path extracted/PROJECT_100_DOORS_v1 \
+            --export-debug "Android" \
+            build/PROJECT_100_DOORS.apk
+
+          test -s build/PROJECT_100_DOORS.apk
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PROJECT-100-DOORS-APK
+          path: build/PROJECT_100_DOORS.apk
