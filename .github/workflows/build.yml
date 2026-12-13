@@ -31,10 +31,8 @@ jobs:
           rm -rf "$HOME/.config/godot"
           rm -rf "$HOME/.local/share/godot/export_templates/4.3.stable"
 
-          mv /root/.config/godot "$HOME/.config/godot"
-
-          mv /root/.local/share/godot/export_templates/4.3.stable \
-            "$HOME/.local/share/godot/export_templates/4.3.stable"
+          cp -a /root/.config/godot "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/4.3.stable "$HOME/.local/share/godot/export_templates/"
 
           echo "Checking Java..."
           java -version
@@ -45,7 +43,6 @@ jobs:
 
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_debug.apk"
           test -f "$HOME/.local/share/godot/export_templates/4.3.stable/android_release.apk"
-          test -f /root/debug.keystore
 
       - name: Find and extract project
         run: |
@@ -59,102 +56,4 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/extracted"
           unzip -q "$ZIP_FILE" -d "$GITHUB_WORKSPACE/extracted"
 
-          PROJECT_FILE=$(find "$GITHUB_WORKSPACE/extracted" -type f -name "project.godot" | head -n 1)
-
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: project.godot not found!"
-            exit 1
-          fi
-
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-
-          echo "Project found: $PROJECT_DIR"
-
-      - name: Fix Android texture compression
-        run: |
-          python3 - "$PROJECT_DIR/project.godot" <<'PY'
-          import sys
-
-          path = sys.argv[1]
-          key = "textures/vram_compression/import_etc2_astc"
-
-          with open(path, "r", encoding="utf-8") as f:
-              lines = f.readlines()
-
-          result = []
-          rendering_found = False
-          setting_written = False
-          inside_rendering = False
-
-          for line in lines:
-              stripped = line.strip()
-
-              if stripped.startswith("[") and stripped.endswith("]"):
-                  if inside_rendering and not setting_written:
-                      result.append(key + "=true\n")
-                      setting_written = True
-
-                  inside_rendering = stripped == "[rendering]"
-
-                  if inside_rendering:
-                      rendering_found = True
-
-                  result.append(line)
-                  continue
-
-              if inside_rendering and stripped.startswith(key + "="):
-                  if not setting_written:
-                      result.append(key + "=true\n")
-                      setting_written = True
-                  continue
-
-              result.append(line)
-
-          if inside_rendering and not setting_written:
-              result.append(key + "=true\n")
-              setting_written = True
-
-          if not rendering_found:
-              result.extend([
-                  "\n[rendering]\n",
-                  key + "=true\n"
-              ])
-
-          with open(path, "w", encoding="utf-8") as f:
-              f.writelines(result)
-
-          print("ETC2/ASTC compression enabled!")
-          PY
-
-          grep -n "import_etc2_astc" "$PROJECT_DIR/project.godot"
-
-      - name: Import Godot project
-        run: |
-          godot --headless --editor --path "$PROJECT_DIR" --quit
-
-      - name: Build APK
-        run: |
-          mkdir -p "$GITHUB_WORKSPACE/build"
-
-          godot --headless --verbose \
-            --path "$PROJECT_DIR" \
-            --export-debug "Android" \
-            "$GITHUB_WORKSPACE/build/PROJECT_100_DOORS.apk"
-
-          if [ ! -s "$GITHUB_WORKSPACE/build/PROJECT_100_DOORS.apk" ]; then
-            echo "ERROR: APK was not created!"
-            ls -lah "$GITHUB_WORKSPACE/build/"
-            exit 1
-          fi
-
-          echo "APK successfully created!"
-          ls -lh "$GITHUB_WORKSPACE/build/PROJECT_100_DOORS.apk"
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: PROJECT-100-DOORS-APK
-          path: build/PROJECT_100_DOORS.apk
-          if-no-files-found: error
-          retention-days: 7
+          PROJECT_FILE=$(find "$GITHUB_WORKSPACE/extracted"
